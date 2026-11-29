@@ -90,17 +90,18 @@ import NavBar from '../../components/NavBar.vue';
 import PromConEdits from '../../components/comer/promociones/PromConEdits.vue';
 import { usePromocionStore } from '../../stores/promocion'
 
-// /Promociones?id=N abre la promoción N para editarla; sin id inicia una nueva
+// /Promociones?id=N abre la promoción N para editarla; ?copiar=N inicia una nueva con su estructura; sin nada inicia una nueva
 const route = useRoute()
 const promo = usePromocionStore()
 const errorCarga = ref(null)
 
-watch(() => route.query.id, async (id) => {
+watch(() => [route.query.id, route.query.copiar], async ([id, copiar]) => {
     errorCarga.value = null
     promo.resetear()
-    if (!id) return
+    if (!id && !copiar) return
     try {
-        await promo.cargar(Number(id))
+        if (id) await promo.cargar(Number(id))
+        else await promo.copiar(Number(copiar))
     } catch (e) {
         errorCarga.value = e.message
     }

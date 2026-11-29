@@ -17,6 +17,8 @@ export const useCotizacionStore = defineStore('cotizacion', () => {
     const descuentoPorcentaje = ref(0)
     const tipoClienteSeleccionado = ref(null)
     const promocionSeleccionada = ref(null)
+    // 'promocion' | 'ambos' cuando el vendedor elige entre el descuento del cliente y la promocion
+    const descuentoElegido = ref(null)
 
     const totalNormal = computed(() => items.value.reduce((acc, item) => {
         const precio = Number(item.precio?.precio) || 0
@@ -24,18 +26,24 @@ export const useCotizacionStore = defineStore('cotizacion', () => {
         return acc + precio * piezas
     }, 0))
 
-    // descuento del renglon: tipo de cliente + promocion (si el producto es elegible)
-    function pctItem(item) {
-        return porcentajeItem(descuentoPorcentaje.value, promocionSeleccionada.value, item.producto)
+    // descuento del renglon: tipo de cliente y/o promocion (si el producto es elegible)
+    function pctItem(item, promocion = promocionSeleccionada.value, eleccion = descuentoElegido.value) {
+        return porcentajeItem(descuentoPorcentaje.value, promocion, item.producto, eleccion)
     }
 
-    const totalVenta = computed(() => items.value.reduce((acc, item) => {
-        const subtotal = (Number(item.precio?.precio) || 0) * (Number(item.piezas) || 0)
-        return acc + subtotal * (100 - pctItem(item)) / 100
-    }, 0))
+    // total con una promocion/eleccion dada; sirve para comparar opciones antes de aplicarlas
+    function calcularTotal(promocion = promocionSeleccionada.value, eleccion = descuentoElegido.value) {
+        return items.value.reduce((acc, item) => {
+            const subtotal = (Number(item.precio?.precio) || 0) * (Number(item.piezas) || 0)
+            return acc + subtotal * (100 - pctItem(item, promocion, eleccion)) / 100
+        }, 0)
+    }
 
-    function setPromocion(promocion) {
+    const totalVenta = computed(() => calcularTotal())
+
+    function setPromocion(promocion, eleccion = null) {
         promocionSeleccionada.value = promocion
+        descuentoElegido.value = promocion ? eleccion : null
     }
 
     async function cargarDescuentoCliente(cliente) {
@@ -131,6 +139,7 @@ export const useCotizacionStore = defineStore('cotizacion', () => {
                 cantidad: item.piezas,
             })),
             promocion_id: promocionSeleccionada.value?.id ?? null,
+            descuento_elegido: promocionSeleccionada.value ? descuentoElegido.value : null,
         }
 
         const faltantes = ['sucursal_id', 'usuario_id', 'id_cliente', 'id_paciente', 'tipo_venta', 'plazo', 'promesa_entrega']
@@ -162,9 +171,11 @@ export const useCotizacionStore = defineStore('cotizacion', () => {
         descuentoPorcentaje,
         tipoClienteSeleccionado,
         promocionSeleccionada,
+        descuentoElegido,
         totalNormal,
         totalVenta,
         pctItem,
+        calcularTotal,
         setPromocion,
         setCliente,
         limpiarCliente,

@@ -33,6 +33,7 @@ export const ProductosService = {
             params.append('estatus', filters.estatus)
         }
         if (filters.codigo_externo) params.append('codigo_externo', filters.codigo_externo)
+        for (const valor of filters.valores ?? []) params.append('valores', valor)
 
         const response = await fetch(`${BASE_URL}/filtroproductos?${params.toString()}`, {
             headers: authHeaders(),

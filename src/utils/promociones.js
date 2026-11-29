@@ -11,16 +11,18 @@ export function productoElegible(promocion, producto) {
     return true
 }
 
-// Acumulativa: se suma al descuento del tipo de cliente (tope 100). No acumulativa: se aplica el mayor.
-export function porcentajeDescuento(pctCliente, promocion, elegible) {
+// Sin eleccion: acumulativa se suma al descuento del tipo de cliente (tope 100), no acumulativa aplica el mayor.
+// eleccion del vendedor: 'promocion' aplica solo el de la promocion, 'ambos' los suma.
+export function porcentajeDescuento(pctCliente, promocion, elegible, eleccion = null) {
     const cliente = Number(pctCliente) || 0
     if (!promocion || !elegible) return cliente
     const promo = Number(promocion.descuento) || 0
-    return promocion.acumulativa ? Math.min(100, cliente + promo) : Math.max(cliente, promo)
+    if (eleccion === 'promocion') return promo
+    return promocion.acumulativa || eleccion === 'ambos' ? Math.min(100, cliente + promo) : Math.max(cliente, promo)
 }
 
-export function porcentajeItem(pctCliente, promocion, producto) {
-    return porcentajeDescuento(pctCliente, promocion, productoElegible(promocion, producto))
+export function porcentajeItem(pctCliente, promocion, producto, eleccion = null) {
+    return porcentajeDescuento(pctCliente, promocion, productoElegible(promocion, producto), eleccion)
 }
 
 export function describirPromocion(p) {

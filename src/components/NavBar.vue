@@ -287,9 +287,7 @@ const dropdownMenus = [
     icon: 'warehouse',
     label: 'Almacen',
     items: [
-      { label: 'Alta de Órden',             icon: 'warehouse', route: '/ruta1' },
-      { label: 'Consulta',                  icon: 'warehouse', route: '/ruta2' },
-      { label: 'Compra Externa y Mermas',   icon: 'note',      route: '/ruta2' },
+      { label: 'Compra Externa y Mermas',   icon: 'note',      route: '/CompraExternaMermas' },
     ],
   },
   {

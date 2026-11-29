@@ -7,7 +7,6 @@
     "dev": "vite",
     "build": "vite build",
     "preview": "vite preview",
-    "prepare": "cypress install",
     "test:e2e": "start-server-and-test preview http://localhost:4173 'cypress run --e2e'",
     "test:e2e:dev": "start-server-and-test 'vite dev --port 4173' http://localhost:4173 'cypress open --e2e'",
     "test:unit": "cypress run --component",
@@ -17,7 +16,7 @@
   "dependencies": {
     "pinia": "^3.0.4",
     "v-calendar": "^3.1.2",
-    "vue": "beta",
+    "vue": "3.6.0-beta.13",
     "vue-router": "^5.1.0"
   },
   "devDependencies": {
@@ -29,21 +28,21 @@
     "vite-plugin-vue-devtools": "^8.1.1"
   },
   "engines": {
-    "node": "^20.19.0 || >=22.12.0"
+    "node": "^22.18.0 || >=24.11.0"
   },
   "overrides": {
-    "vue": "beta",
-    "@vue/compiler-core": "beta",
-    "@vue/compiler-dom": "beta",
-    "@vue/compiler-sfc": "beta",
-    "@vue/compiler-ssr": "beta",
-    "@vue/compiler-vapor": "beta",
-    "@vue/reactivity": "beta",
-    "@vue/runtime-core": "beta",
-    "@vue/runtime-dom": "beta",
-    "@vue/runtime-vapor": "beta",
-    "@vue/server-renderer": "beta",
-    "@vue/shared": "beta",
-    "@vue/compat": "beta"
+    "vue": "3.6.0-beta.13",
+    "@vue/compiler-core": "3.6.0-beta.13",
+    "@vue/compiler-dom": "3.6.0-beta.13",
+    "@vue/compiler-sfc": "3.6.0-beta.13",
+    "@vue/compiler-ssr": "3.6.0-beta.13",
+    "@vue/compiler-vapor": "3.6.0-beta.13",
+    "@vue/reactivity": "3.6.0-beta.13",
+    "@vue/runtime-core": "3.6.0-beta.13",
+    "@vue/runtime-dom": "3.6.0-beta.13",
+    "@vue/runtime-vapor": "3.6.0-beta.13",
+    "@vue/server-renderer": "3.6.0-beta.13",
+    "@vue/shared": "3.6.0-beta.13",
+    "@vue/compat": "3.6.0-beta.13"
   }
 }

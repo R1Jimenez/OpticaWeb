@@ -79,6 +79,13 @@ export const usePromocionStore = defineStore('promocion', () => {
         aplicar(await getPromocion(promocionId))
     }
 
+    // misma configuracion y condiciones, como promocion nueva; el nombre debe ser distinto
+    async function copiar(promocionId) {
+        aplicar(await getPromocion(promocionId))
+        id.value = null
+        nombre.value = ''
+    }
+
     function errores() {
         const lista = []
         const desc = Number(descuento.value)
@@ -118,6 +125,6 @@ export const usePromocionStore = defineStore('promocion', () => {
     return {
         id, nombre, descuento, descuentoMaxVendedor, acumulativa, permanente, fechaInicio, fechaFin, sucursalesIds,
         condiciones, criterios,
-        resetear, cargar, errores, payload, guardar, cambiarCriterio, agregarCondicion, quitarCondiciones,
+        resetear, cargar, copiar, errores, payload, guardar, cambiarCriterio, agregarCondicion, quitarCondiciones,
     }
 })

@@ -27,8 +27,16 @@
         #BCBCBC 100%
     );
     box-shadow: 0 4px 8px rgba(0, 0, 0, 0.25);
-    overflow: hidden;
+    /* visible: los menus desplegables deben poder salir del recuadro */
+    overflow: visible;
+    position: relative;
+    z-index: 1;
     padding-bottom: 16px;
+}
+
+/* sus menus deben quedar sobre el recuadro de productos que va despues */
+.NewTraspModal.General {
+    z-index: 2;
 }
 
 .TrasModHeader {
@@ -38,6 +46,8 @@
     justify-content: space-between;
     width: 100%;
     padding: 10px 3%;
+    border-top-left-radius: 20px;
+    border-top-right-radius: 20px;
     background: radial-gradient(
         ellipse at center,
         #130348 10%,
@@ -492,7 +502,7 @@
     <div class="ModOver" data-cy="modal-traspaso" @click.self="!procesando && $emit('cerrar')">
         <div v-if="error" class="AvisoError" data-cy="error-traspaso">{{ error }}</div>
 
-        <div class="NewTraspModal">
+        <div class="NewTraspModal General">
             <div class="TrasModHeader">
                 <span>Información General{{ traspasoId ? ` — Traspaso #${traspasoId}` : '' }}</span>
             </div>

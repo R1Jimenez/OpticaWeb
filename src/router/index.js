@@ -63,6 +63,11 @@ const router = createRouter({
             component: () => import('../views/sistema/TiposClienteView.vue')
         },
         {
+            path: '/CompraExternaMermas',
+            name: 'CompraExternaMermas',
+            component: () => import('../views/almacen/EdicionInventarioView.vue')
+        },
+        {
             path: '/Ventas',
             name: 'Ventas',
             component: () => import('../views/VentasMenuView.vue')
