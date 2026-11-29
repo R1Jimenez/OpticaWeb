@@ -33,6 +33,7 @@ export const ProductosService = {
             params.append('estatus', filters.estatus)
         }
         if (filters.codigo_externo) params.append('codigo_externo', filters.codigo_externo)
+        for (const valor of filters.valores ?? []) params.append('valores', valor)
 
         const response = await fetch(`${BASE_URL}/filtroproductos?${params.toString()}`, {
             headers: authHeaders(),
@@ -46,6 +47,16 @@ export const ProductosService = {
 
     async getById(id) {
         const response = await fetch(`${BASE_URL}/${id}`, {
+            headers: authHeaders(),
+        })
+        if (!response.ok) throw new Error(`Error: ${response.status}`)
+        return await response.json()
+    },
+
+    // Busca en todo el catálogo por código, nombre o código externo
+    async buscar(termino, limite = 15) {
+        const params = new URLSearchParams({ q: termino, limite })
+        const response = await fetch(`${BASE_URL}/buscar?${params}`, {
             headers: authHeaders(),
         })
         if (!response.ok) throw new Error(`Error: ${response.status}`)

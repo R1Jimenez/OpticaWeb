@@ -47,6 +47,7 @@
                 <CotizEdits />
             </div>
         </div>
+        <EleccionDescuentoModal />
     </div>
 </template>
 
@@ -56,5 +57,6 @@ import NavBar from '../../components/NavBar.vue';
 import CotizEdits from '../../components/vent/cotizacionview/CotizEdits.vue'
 import FiltCotiz from '../../components/vent/cotizacionview/FiltCotiz.vue'
 import ProdCotiz from '../../components/vent/cotizacionview/ProdCotiz.vue'
+import EleccionDescuentoModal from '../../components/vent/cotizacionview/EleccionDescuentoModal.vue'
 
 </script>

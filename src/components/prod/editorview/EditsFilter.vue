@@ -10,7 +10,10 @@
     );
     border: 2px solid #FB1C2E;
     border-radius: 22px;
-    overflow: hidden;
+    /* visible: los menus desplegables deben poder salir del panel */
+    overflow: visible;
+    position: relative;
+    z-index: 2;
     padding-bottom: 10px;
     gap: 10px;
     flex-shrink: 0;
@@ -21,6 +24,8 @@
     flex-direction: row;
     padding: 5px 30px;
     width: 100%;
+    border-top-left-radius: 20px;
+    border-top-right-radius: 20px;
     background: radial-gradient(
         ellipse at center,
         #130348 10%,
@@ -204,6 +209,78 @@
     color: #999;
 }
 
+.SectBoxAt.elegido {
+    font-weight: 600;
+    box-shadow: 0 0 0 1px #FB1C2E;
+}
+
+.AtribWrap {
+    position: relative;
+    width: 90%;
+}
+
+.AtribWrap .SectBoxAt {
+    width: 100%;
+}
+
+.AtribMenu {
+    position: absolute;
+    top: 110%;
+    left: 0;
+    width: 100%;
+    max-height: 240px;
+    overflow-y: auto;
+    background: white;
+    border: 2px solid #FB1C2E;
+    border-radius: 15px;
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
+    z-index: 100;
+}
+
+.AtribMenu .DropdownItem.activo {
+    background-color: #F5F5F5;
+    font-weight: 600;
+}
+
+.AtribBuscar {
+    position: sticky;
+    top: 0;
+    padding: 6px;
+    background: white;
+    border-bottom: 1px solid #F0F0F0;
+}
+
+.AtribBuscar input {
+    width: 100%;
+    padding: 4px 10px;
+    border: 1px solid #BCBCBC;
+    border-radius: 10px;
+    color: #130348;
+    font-size: 0.9rem;
+    outline: none;
+    box-sizing: border-box;
+}
+
+.AtribEstado {
+    grid-column: 1 / -1;
+    color: #6C757D;
+    font-style: italic;
+}
+
+.LimpiarAtrib {
+    grid-column: 2;
+    justify-self: start;
+    border: none;
+    background: none;
+    color: #337AB7;
+    font-size: 0.9rem;
+    cursor: pointer;
+}
+
+.LimpiarAtrib:hover {
+    text-decoration: underline;
+}
+
 .dropdown-enter-active,
 .dropdown-leave-active {
     transition: all 0.4s ease;
@@ -331,59 +408,115 @@
         </div>
 
         <Transition name="dropdown">
-            <div v-if="mostrarAtributos" class="FogridAtrib">
-                <text>Tipo</text>
-                <div class="SectBoxAt">
-                    <span>
-                        Lente de Contacto
-                    </span>
-                    <span class="material-icons" style="font-size:20px;">arrow_drop_down</span>
-                </div>
-
-                <text>Marca</text>
-                <div class="SectBoxAt">
-                    <span>
-                        N/A
-                    </span>
-                    <span class="material-icons" style="font-size:20px;">arrow_drop_down</span>
-                </div>
-
-                <text>Modelo</text>
-                <div class="SectBoxAt">
-                    <span>
-                        AIR OPTIX COLORS GRA
-                    </span>
-                    <span class="material-icons" style="font-size:20px;">arrow_drop_down</span>
-                </div>
-
-                <text>Colores</text>
-                <div class="SectBoxAt">
-                    <span>
-                        N/A
-                    </span>
-                    <span class="material-icons" style="font-size:20px;">arrow_drop_down</span>
-                </div>
-
-                <text>Tamaño</text>
-                <div class="SectBoxAt">
-                    <span>
-                        N/A
-                    </span>
-                    <span class="material-icons" style="font-size:20px;">arrow_drop_down</span>
-                </div>
+            <div v-if="mostrarAtributos" ref="atributosRef" class="FogridAtrib" data-cy="editor-atributos">
+                <div v-if="errorAtributos" class="AtribEstado">{{ errorAtributos }}</div>
+                <div v-else-if="!atributos.length" class="AtribEstado">Cargando atributos...</div>
+                <template v-for="a in atributos" v-else :key="a.id">
+                    <text>{{ a.atributo }}</text>
+                    <div class="AtribWrap">
+                        <div
+                            class="SectBoxAt"
+                            :class="{ elegido: seleccion[a.id] }"
+                            :data-cy="`editor-atributo-${a.id}`"
+                            @click="toggleAtributo(a.id)"
+                        >
+                            <span>{{ etiquetaAtributo(a) }}</span>
+                            <span class="material-icons" style="font-size:20px;">arrow_drop_down</span>
+                        </div>
+                        <div v-if="atributoAbierto === a.id" class="AtribMenu" :data-cy="`editor-atributo-${a.id}-opciones`">
+                            <div v-if="a.valores.length > 8" class="AtribBuscar">
+                                <input v-model="filtroValor" :placeholder="`Buscar ${a.atributo.toLowerCase()}`" autocomplete="off" />
+                            </div>
+                            <div
+                                class="DropdownItem"
+                                :class="{ activo: !seleccion[a.id] }"
+                                @click="seleccionarValor(a.id, null)"
+                            >Todos</div>
+                            <div
+                                v-for="v in valoresFiltrados(a)"
+                                :key="v.id"
+                                class="DropdownItem"
+                                :class="{ activo: seleccion[a.id] === v.id }"
+                                @click="seleccionarValor(a.id, v.id)"
+                            >{{ v.descripcion }}</div>
+                        </div>
+                    </div>
+                </template>
+                <button
+                    v-if="Object.values(seleccion).some(Boolean)"
+                    class="LimpiarAtrib"
+                    data-cy="editor-limpiar-atributos"
+                    @click="limpiarAtributos"
+                >Limpiar atributos</button>
             </div>
         </Transition>
     </div>
 </template>
 
 <script setup>
-import { ref } from 'vue'
+import { ref, reactive, onMounted, onBeforeUnmount } from 'vue'
+import { AtributosService } from '../../../services/AtributosService'
+import { AtributosValoresService } from '../../../services/AtributosValoresServices'
 
 const emit = defineEmits(['abrirNuevoProd', 'buscar'])
 
 const codigoQuery = ref('')
 const nombreQuery = ref('')
 const mostrarAtributos = ref(false)
+
+const atributos = ref([])
+const seleccion = reactive({})
+const atributoAbierto = ref(null)
+const filtroValor = ref('')
+const errorAtributos = ref(null)
+const atributosRef = ref(null)
+
+const etiquetaAtributo = (a) => a.valores.find(v => v.id === seleccion[a.id])?.descripcion ?? 'Todos'
+
+const valoresFiltrados = (a) => {
+    const q = filtroValor.value.trim().toLowerCase()
+    return q ? a.valores.filter(v => v.descripcion.toLowerCase().includes(q)) : a.valores
+}
+
+const toggleAtributo = (id) => {
+    atributoAbierto.value = atributoAbierto.value === id ? null : id
+    filtroValor.value = ''
+}
+
+const seleccionarValor = (atributoId, valorId) => {
+    seleccion[atributoId] = valorId
+    atributoAbierto.value = null
+    buscar()
+}
+
+const limpiarAtributos = () => {
+    Object.keys(seleccion).forEach(k => { seleccion[k] = null })
+    buscar()
+}
+
+const cerrarAlClicFuera = (evento) => {
+    if (atributoAbierto.value !== null && atributosRef.value && !atributosRef.value.contains(evento.target)) {
+        atributoAbierto.value = null
+    }
+}
+
+onMounted(async () => {
+    document.addEventListener('click', cerrarAlClicFuera)
+    try {
+        const [lista, valores] = await Promise.all([AtributosService.getAll(), AtributosValoresService.getAll()])
+        atributos.value = lista.map(a => ({
+            ...a,
+            valores: valores
+                .filter(v => v.atributo_id === a.id)
+                .sort((x, y) => x.descripcion.localeCompare(y.descripcion, 'es', { numeric: true })),
+        }))
+        atributos.value.forEach(a => { seleccion[a.id] = null })
+    } catch (e) {
+        errorAtributos.value = `No se pudieron cargar los atributos: ${e.message}`
+    }
+})
+
+onBeforeUnmount(() => document.removeEventListener('click', cerrarAlClicFuera))
 
 const opcionesEstatus = [
     { id: 1, label: 'Activo' },
@@ -406,7 +539,8 @@ const buscar = () => {
     emit('buscar', {
         codigo: codigoQuery.value.trim() || null,
         nombre: nombreQuery.value.trim() || null,
-        estatus: estatusSeleccionado.value?.id ?? null
+        estatus: estatusSeleccionado.value?.id ?? null,
+        valores: Object.values(seleccion).filter(Boolean),
     })
 }
 </script>

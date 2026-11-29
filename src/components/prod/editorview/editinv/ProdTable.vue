@@ -189,11 +189,14 @@ tbody td:nth-child(2) {
                 <tr v-else-if="errorMessage">
                     <td colspan="9">{{ errorMessage }}</td>
                 </tr>
-                <tr v-else>
-                    <td>{{ sucursalNombre }}</td>
+                <tr v-else-if="!filas.length">
+                    <td colspan="9">Sin productos con inventario en {{ sucursalNombre }} para esos filtros</td>
+                </tr>
+                <tr v-for="f in filas" v-else :key="clave(f)" data-cy="inv-fila">
+                    <td>{{ f.sucursal }}</td>
                     <td>
                         <div class="CodeBox">
-                            <text>{{ producto?.codigo || '---' }}</text>
+                            <text>{{ f.codigo || '---' }}</text>
                         </div>
                     </td>
                     <td>
@@ -202,15 +205,16 @@ tbody td:nth-child(2) {
                             @mouseenter="onProductoHover"
                             @mouseleave="onProductoLeave"
                         >
-                            <span class="producto-text">{{ producto?.nombre || '---' }}</span>
+                            <span class="producto-text">{{ f.producto || '---' }}</span>
                         </div>
                     </td>
                     <td>
                         <input
                             type="number"
+                            min="0"
                             placeholder=""
                             class="CliBarEdi"
-                            v-model="puntoReorden"
+                            v-model="ediciones[clave(f)].punto_reorden"
                             autocomplete="off"
                         />
                     </td>
@@ -219,7 +223,7 @@ tbody td:nth-child(2) {
                             type="number"
                             placeholder=""
                             class="CliBarEdi2"
-                            v-model="existenciaActual"
+                            :value="f.existencia_actual"
                             autocomplete="off"
                             disabled
                         />
@@ -227,21 +231,21 @@ tbody td:nth-child(2) {
                     <td>
                         <input
                             type="number"
+                            min="0"
                             placeholder=""
                             class="CliBarEdi"
-                            v-model="entrada"
+                            v-model="ediciones[clave(f)].entrada"
                             autocomplete="off"
-                            @input="calcularExistenciaFinal"
                         />
                     </td>
                     <td>
                         <input
                             type="number"
+                            min="0"
                             placeholder=""
                             class="CliBarEdi"
-                            v-model="merma"
+                            v-model="ediciones[clave(f)].merma"
                             autocomplete="off"
-                            @input="calcularExistenciaFinal"
                         />
                     </td>
                     <td>
@@ -249,46 +253,60 @@ tbody td:nth-child(2) {
                             type="number"
                             placeholder=""
                             class="CliBarEdi2"
-                            v-model="existenciaFinal"
+                            :value="existenciaFinal(f)"
                             autocomplete="off"
                             disabled
                         />
                     </td>
                     <td>
-                        <span class="material-icons" style="font-size:20px;">check</span>
+                        <span class="material-icons" style="font-size:20px;">{{ f.activo ? 'check' : 'close' }}</span>
                     </td>
                 </tr>
             </tbody>
         </table>
+        <Paginacion
+            v-if="!errorMessage && total > POR_PAGINA"
+            v-model:pagina="pagina"
+            :total="total"
+            :por-pagina="POR_PAGINA"
+            etiqueta="productos"
+        />
     </div>
 </template>
 
 <script setup>
-import { ref, computed, onMounted } from 'vue'
-import { ProductosService } from '../../../../services/ProductosServices'
-import { getInventarioSucursalProducto, updateInventario, registrarMovimiento } from '../../../../services/InventarioServices'
+import { ref, reactive, computed, watch, onMounted } from 'vue'
+import Paginacion from '../../../Paginacion.vue'
+import { getInventarioEdicion, guardarInventarioEdicion } from '../../../../services/InventarioServices'
 import { getSucursales } from '../../../../services/SucursalesServices'
 import { useInventarioEdicionStore } from '../../../../stores/inventarioEdicion'
 
+const POR_PAGINA = 5
+
 const inventarioStore = useInventarioEdicionStore()
 
-const producto = ref(null)
 const sucursalesCache = ref([])
 const isLoading = ref(false)
 const isGuardando = ref(false)
 const errorMessage = ref(null)
 
-const inventarioId = ref(null)
+const filas = ref([])
+const total = ref(0)
+const pagina = ref(1)
+// filtros del modal; null = el producto con el que se abrio
+const filtros = ref(null)
 
-const puntoReorden = ref(0)
-const existenciaActual = ref(0)
-const entrada = ref(0)
-const merma = ref(0)
-const existenciaFinal = ref(0)
+// clave -> valores capturados / originales; sobreviven al cambiar de pagina
+const ediciones = reactive({})
+const originales = reactive({})
+
+let solicitud = 0
+
+const clave = (f) => `${f.sucursal_id}-${f.producto_id}`
 
 const sucursalNombre = computed(() => {
     const match = sucursalesCache.value.find((s) => s.id === inventarioStore.sucursalId)
-    return match?.sucursal || 'N/A'
+    return match?.sucursal || 'la sucursal'
 })
 
 const onProductoHover = (event) => {
@@ -314,91 +332,117 @@ const onProductoLeave = (event) => {
     setTimeout(() => text.classList.remove('is-scrolling'), 300)
 }
 
-const calcularExistenciaFinal = () => {
-    const actual = Number(existenciaActual.value) || 0
-    const ent = Number(entrada.value) || 0
-    const mer = Number(merma.value) || 0
-    existenciaFinal.value = actual + ent - mer
+const entero = (valor) => (valor === '' || valor === null || valor === undefined ? 0 : Number(valor))
+const esEnteroValido = (valor) => valor === '' || valor === null || valor === undefined || (Number.isInteger(Number(valor)) && Number(valor) >= 0)
+
+const existenciaFinal = (f) => {
+    const e = ediciones[clave(f)]
+    return f.existencia_actual + entero(e.entrada) - entero(e.merma)
 }
 
-const cargarInventario = async () => {
-    const productoId = inventarioStore.productoId
-    const sucursalId = inventarioStore.sucursalId
+const inicializar = (items) => {
+    items.forEach((f) => {
+        const k = clave(f)
+        if (ediciones[k]) return
+        originales[k] = { ...f }
+        ediciones[k] = { punto_reorden: f.punto_reorden, entrada: 0, merma: 0 }
+    })
+}
 
-    if (!productoId || !sucursalId) {
-        errorMessage.value = 'No hay sucursal o producto seleccionado'
+const descartarCambios = () => {
+    Object.keys(ediciones).forEach((k) => { delete ediciones[k]; delete originales[k] })
+}
+
+// cambio que se enviaria al guardar, o null si el renglon no se modifico
+const cambioDe = (k) => {
+    const e = ediciones[k]
+    const o = originales[k]
+    const c = { sucursal_id: o.sucursal_id, producto_id: o.producto_id, entrada: entero(e.entrada), merma: entero(e.merma) }
+    let modificado = c.entrada > 0 || c.merma > 0
+    if (entero(e.punto_reorden) !== o.punto_reorden) {
+        c.punto_reorden = entero(e.punto_reorden)
+        modificado = true
+    }
+    return modificado ? c : null
+}
+
+const cambios = computed(() => Object.keys(ediciones).map(cambioDe).filter(Boolean))
+
+const cargarInventario = async () => {
+    const sucursalId = inventarioStore.sucursalId
+    if (!sucursalId) {
+        errorMessage.value = 'No hay sucursal seleccionada'
         return
     }
 
+    const actual = ++solicitud
     isLoading.value = true
     errorMessage.value = null
     try {
-        const [productoData, inventarioData] = await Promise.all([
-            ProductosService.getById(productoId),
-            getInventarioSucursalProducto(sucursalId, productoId),
-        ])
-
-        producto.value = productoData
-        inventarioId.value = inventarioData.id
-        puntoReorden.value = inventarioData.punto_reorden ?? 0
-        existenciaActual.value = inventarioData.existencia_actual ?? 0
-        entrada.value = 0
-        merma.value = 0
-        calcularExistenciaFinal()
+        // solo la sucursal elegida (header o filtro), nunca todas juntas
+        const consulta = { ...(filtros.value ?? { producto_id: inventarioStore.productoId }), sucursal_id: sucursalId }
+        const respuesta = await getInventarioEdicion(consulta, pagina.value, POR_PAGINA)
+        if (actual !== solicitud) return
+        inicializar(respuesta.items)
+        filas.value = respuesta.items
+        total.value = respuesta.total
     } catch (e) {
+        if (actual !== solicitud) return
         errorMessage.value = `Error al cargar el inventario: ${e.message}`
-        console.error(e)
+        filas.value = []
+        total.value = 0
     } finally {
-        isLoading.value = false
+        if (actual === solicitud) isLoading.value = false
     }
 }
 
+const consultar = (nuevos) => {
+    if (cambios.value.length && !confirm(`Hay ${cambios.value.length} cambio(s) sin guardar. ¿Descartarlos y consultar de nuevo?`)) return
+    descartarCambios()
+    if (nuevos) filtros.value = nuevos
+    if (pagina.value === 1) cargarInventario()
+    else pagina.value = 1
+}
+
 const guardarCambios = async () => {
-    if (!inventarioId.value) {
-        errorMessage.value = 'No hay inventario cargado para guardar'
+    const invalidas = Object.keys(ediciones).filter((k) => {
+        const e = ediciones[k]
+        return ![e.punto_reorden, e.entrada, e.merma].every(esEnteroValido)
+            || originales[k].existencia_actual + entero(e.entrada) - entero(e.merma) < 0
+    })
+    if (invalidas.length) {
+        alert('Revise las cantidades: deben ser enteros positivos y la merma no puede superar la existencia')
+        return false
+    }
+    if (!cambios.value.length) {
+        alert('No hay cambios por guardar')
         return false
     }
 
-    const sucursalId = inventarioStore.sucursalId
-    const productoId = inventarioStore.productoId
-    const entradaNum = Number(entrada.value) || 0
-    const mermaNum = Number(merma.value) || 0
-
     isGuardando.value = true
-    errorMessage.value = null
     try {
-        await updateInventario(inventarioId.value, {
-            punto_reorden: Number(puntoReorden.value) || 0,
-        })
-
-        if (entradaNum !== 0 || mermaNum !== 0) {
-            await registrarMovimiento({
-                sucursal_id: sucursalId,
-                producto_id: productoId,
-                entrada: entradaNum,
-                merma: mermaNum,
-            })
-        }
-
+        await guardarInventarioEdicion(cambios.value)
+        descartarCambios()
         await cargarInventario()
         return true
     } catch (e) {
-        errorMessage.value = `Error al guardar: ${e.message}`
-        console.error(e)
+        alert(`Error al guardar: ${e.message}`)
         return false
     } finally {
         isGuardando.value = false
     }
 }
 
+watch(pagina, cargarInventario)
+
 onMounted(async () => {
+    cargarInventario()
     try {
         sucursalesCache.value = await getSucursales()
     } catch (error) {
         console.error('Error al cargar sucursales:', error)
     }
-    cargarInventario()
 })
 
-defineExpose({ consultar: cargarInventario, guardar: guardarCambios })
+defineExpose({ consultar, guardar: guardarCambios })
 </script>

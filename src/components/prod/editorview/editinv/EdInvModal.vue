@@ -12,7 +12,10 @@
     );
     border: 2px solid #FB1C2E;
     border-radius: 22px;
-    overflow: hidden;
+    /* visible: los menus desplegables deben poder salir del modal */
+    overflow: visible;
+    position: relative;
+    z-index: 2;
 }
 
 .HeadEdInv {
@@ -22,6 +25,8 @@
     align-items: center;
     padding: 5px 16px;
     width: 100%;
+    border-top-left-radius: 20px;
+    border-top-right-radius: 20px;
     background: radial-gradient(
         ellipse at center,
         #130348 10%,
@@ -235,6 +240,15 @@
     background: #BCBCBC;
 }
 
+.ListaAtrib {
+    max-height: 220px;
+    overflow-y: auto;
+}
+
+.DropdownItem.activo {
+    font-weight: 600;
+}
+
 .BusquedaError {
     font-size: 0.85rem;
     font-weight: 600;
@@ -315,7 +329,8 @@
                         class="CliBarEdInv"
                         v-model="nombreQuery"
                         autocomplete="off"
-                        @keyup.enter="buscarProducto"
+                        data-cy="inv-producto"
+                        @keyup.enter="consultar"
                     />
                 </div>
 
@@ -351,7 +366,7 @@
                         class="CliBarEdInvCod"
                         v-model="codigoQuery"
                         autocomplete="off"
-                        @keyup.enter="buscarProducto"
+                        @keyup.enter="consultar"
                     />
                     <span v-if="errorBusqueda" class="BusquedaError">{{ errorBusqueda }}</span>
                 </div>
@@ -383,7 +398,7 @@
                     </div>
                 </div>
 
-                <button class="ConsBut" @click="consultar">
+                <button class="ConsBut" data-cy="inv-consultar" @click="consultar">
                     <span class="material-icons">search</span>
                     <span>Consultar</span>
                 </button>
@@ -392,54 +407,47 @@
             <div class="Rowop2">
                 <span>Atributos de Producto</span>
             </div>
-            <div class="FogRid">
-                <text>Tipo</text>
-                <div class="SectBoxINPE">
-                    <span>
-                        Todos
-                    </span>
-                    <span class="material-icons" style="font-size:20px;">arrow_drop_down</span>
-                </div>
-
-                <text>Marca</text>
-                <div class="SectBoxINPE">
-                    <span>
-                        Todos
-                    </span>
-                    <span class="material-icons" style="font-size:20px;">arrow_drop_down</span>
-                </div>
-
-                <text>Modelo</text>
-                <div class="SectBoxINPE">
-                    <span>
-                        Todos
-                    </span>
-                    <span class="material-icons" style="font-size:20px;">arrow_drop_down</span>
-                </div>
-
-                <text>Colores</text>
-                <div class="SectBoxINPE">
-                    <span>
-                        Todos
-                    </span>
-                    <span class="material-icons" style="font-size:20px;">arrow_drop_down</span>
-                </div>
-
-                <text>Tamaño</text>
-                <div class="SectBoxINPE">
-                    <span>
-                        Todos
-                    </span>
-                    <span class="material-icons" style="font-size:20px;">arrow_drop_down</span>
-                </div>
+            <div ref="atributosRef" class="FogRid">
+                <text v-if="errorAtributos">{{ errorAtributos }}</text>
+                <text v-else-if="!atributos.length">Cargando atributos...</text>
+                <template v-for="a in atributos" v-else :key="a.id">
+                    <text>{{ a.atributo }}</text>
+                    <div class="SelectWrapper">
+                        <div class="SectBoxINPE" :data-cy="`inv-atributo-${a.id}`" @click="toggleAtributo(a.id)">
+                            <span>{{ etiquetaAtributo(a) }}</span>
+                            <span class="material-icons" style="font-size:20px;">arrow_drop_down</span>
+                        </div>
+                        <Transition name="dropdown">
+                            <div
+                                v-if="atributoAbierto === a.id"
+                                class="DropdownList ListaAtrib"
+                                :data-cy="`inv-atributo-${a.id}-opciones`"
+                            >
+                                <div
+                                    class="DropdownItem"
+                                    :class="{ activo: !seleccion[a.id] }"
+                                    @click="seleccionarValor(a.id, null)"
+                                >Todos</div>
+                                <div
+                                    v-for="v in a.valores"
+                                    :key="v.id"
+                                    class="DropdownItem"
+                                    :class="{ activo: seleccion[a.id] === v.id }"
+                                    @click="seleccionarValor(a.id, v.id)"
+                                >{{ v.descripcion }}</div>
+                            </div>
+                        </Transition>
+                    </div>
+                </template>
             </div>
         </div>
 </template>
 
 <script setup>
-import { ref, onMounted } from 'vue'
+import { ref, reactive, onMounted, onBeforeUnmount } from 'vue'
 import { getSucursales } from '../../../../services/SucursalesServices'
-import { ProductosService } from '../../../../services/ProductosServices'
+import { AtributosService } from '../../../../services/AtributosService'
+import { AtributosValoresService } from '../../../../services/AtributosValoresServices'
 import { useSucursalStore } from '../../../../stores/sucursal'
 import { useInventarioEdicionStore } from '../../../../stores/inventarioEdicion'
 
@@ -452,22 +460,41 @@ const codigoQuery = ref('')
 const errorBusqueda = ref(null)
 
 // busca el producto por nombre/codigo y guarda su id en el store, sin disparar la consulta de inventario
-const buscarProducto = async () => {
-    if (!nombreQuery.value.trim() && !codigoQuery.value.trim()) return
+const atributos = ref([])
+const seleccion = reactive({})
+const atributoAbierto = ref(null)
+const errorAtributos = ref(null)
+const atributosRef = ref(null)
 
-    errorBusqueda.value = null
+const etiquetaAtributo = (a) => a.valores.find((v) => v.id === seleccion[a.id])?.descripcion ?? 'Todos'
+
+const toggleAtributo = (id) => {
+    atributoAbierto.value = atributoAbierto.value === id ? null : id
+}
+
+const seleccionarValor = (atributoId, valorId) => {
+    seleccion[atributoId] = valorId
+    atributoAbierto.value = null
+}
+
+const cerrarAlClicFuera = (evento) => {
+    if (atributoAbierto.value !== null && !atributosRef.value?.contains(evento.target)) {
+        atributoAbierto.value = null
+    }
+}
+
+const cargarAtributos = async () => {
     try {
-        const resultados = await ProductosService.getFiltered({
-            nombre: nombreQuery.value.trim() || null,
-            codigo: codigoQuery.value.trim() || null,
-        })
-        if (!resultados.length) {
-            errorBusqueda.value = 'No se encontró ningún producto con esos datos'
-            return
-        }
-        inventarioStore.setProducto(resultados[0].id)
+        const [lista, valores] = await Promise.all([AtributosService.getAll(), AtributosValoresService.getAll()])
+        atributos.value = lista.map((a) => ({
+            ...a,
+            valores: valores
+                .filter((v) => v.atributo_id === a.id)
+                .sort((x, y) => x.descripcion.localeCompare(y.descripcion, 'es', { numeric: true })),
+        }))
+        atributos.value.forEach((a) => { seleccion[a.id] = null })
     } catch (error) {
-        errorBusqueda.value = `Error al buscar el producto: ${error.message}`
+        errorAtributos.value = `No se pudieron cargar los atributos: ${error.message}`
     }
 }
 
@@ -518,11 +545,21 @@ const seleccionarSucursal = (sucursal) => {
     inventarioStore.setSucursal(sucursal.id)
 }
 
+// sin producto, codigo ni atributos se consulta el producto con el que se abrio el modal
 const consultar = () => {
-    emit('consultar')
+    const producto = nombreQuery.value.trim()
+    const codigo = codigoQuery.value.trim()
+    const valores = Object.values(seleccion).filter(Boolean)
+    const estatus = estatusSeleccionado.value?.id ?? null
+    errorBusqueda.value = null
+    emit('consultar', producto || codigo || valores.length
+        ? { producto: producto || null, codigo: codigo || null, estatus, valores }
+        : { producto_id: inventarioStore.productoId, estatus })
 }
 
 onMounted(async () => {
+    document.addEventListener('click', cerrarAlClicFuera)
+    cargarAtributos()
     await cargarSucursales()
 
     // preseleccionar la sucursal activa en el header, usando el objeto completo del catálogo
@@ -531,4 +568,6 @@ onMounted(async () => {
         sucursalSeleccionada.value = sucursales.value.find((s) => s.id === actual.id) ?? actual
     }
 })
+
+onBeforeUnmount(() => document.removeEventListener('click', cerrarAlClicFuera))
 </script>

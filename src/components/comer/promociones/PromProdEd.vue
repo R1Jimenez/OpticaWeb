@@ -131,81 +131,45 @@
 </style>
 
 <template>
-    <div class="rowtip">
-        <table class="PromProdtable">
-            <colgroup>
-                <col style="width: 15%;">
-                <col style="width: 50%;">
-            </colgroup>
-            <tbody>
-                <tr>
-                    <td>
-                        <text>
-                            Tipo:
-                        </text>
-                    </td>
-                    <td>
-                        <div class="tabrow2">
-                            <input
-                                type="radio"
-                                class="check"
-                                v-model="tipoSeleccionado"
-                            >
-                                <span>Por Producto especifico</span>
-                        </div>
-                    </td>
-                </tr>
-                <tr>
-                    <td></td>
-                    <td>
-                        <div class="tabrow2">
-                            <input
-                                type="radio"
-                                class="check"
-                                v-model="tipoSeleccionado"
-                            >
-                                <span>Por atributo de producto</span>
-                        </div>
-                    </td>
-                </tr>
-            </tbody>
-        </table>
-    </div>
-    <div class="ProdRow">
-        <text>
-            Producto
-        </text>
-        <input
-            class="bars3"
-            :value="inputValue"
-            v-on="inputEvents"
-            placeholder="Ingresar Producto"
-            readonly
-        />
-        <button class="AgBut">
-            Agregar
-            <span class="material-icons" style="color:white; font-size:23px;">add</span>
-        </button>
-    </div>
-    <div class="ProdRow2">
-        <text>
-            Aplica en
-        </text>
-        <textarea
-            class="bars4"
-            :value="inputValue"
-            v-on="inputEvents"
-            placeholder=""
-            readonly
-            rows="5"
-        ></textarea>
-        <button class="ElBut">
-            Eliminar
-            <span class="material-icons" style="color:#130348; font-size:23px;">remove</span>
-        </button>
-    </div>
+    <PromCriterio
+        grupo="producto"
+        :opciones="[
+            { categoria: 'productos', etiqueta: 'Por Producto especifico' },
+            { categoria: 'atributos_valores', etiqueta: 'Por atributo de producto' },
+        ]"
+    />
+    <PromAtributos
+        v-if="porAtributo"
+        :model-value="promo.condiciones.atributos_valores"
+        @agregar="promo.agregarCondicion('atributos_valores', $event)"
+        @quitar="promo.quitarCondiciones('atributos_valores', $event)"
+    />
+    <PromBuscadorLista
+        v-else
+        etiqueta="Producto"
+        placeholder="Buscar por código, nombre o código externo"
+        ayuda-vacio="Sin productos: aplica a todos los productos"
+        :buscar="buscarProducto"
+        :model-value="promo.condiciones.productos"
+        @agregar="promo.agregarCondicion('productos', $event)"
+        @eliminar="promo.quitarCondiciones('productos', $event)"
+    />
 </template>
 
 <script setup>
+import { computed } from 'vue'
+import PromCriterio from './PromCriterio.vue'
+import PromBuscadorLista from './PromBuscadorLista.vue'
+import PromAtributos from './PromAtributos.vue'
+import { usePromocionStore } from '../../../stores/promocion'
+import { ProductosService } from '../../../services/ProductosServices'
 
+const promo = usePromocionStore()
+
+const porAtributo = computed(() => promo.criterios.producto === 'atributos_valores')
+
+const buscarProducto = async (termino) => {
+    const productos = await ProductosService.buscar(termino)
+    return productos.map(p => ({ id: p.id, etiqueta: `${p.codigo} - ${p.nombre} (${p.codigo_externo})` }))
+}
 </script>

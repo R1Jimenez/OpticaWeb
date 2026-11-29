@@ -359,8 +359,6 @@
 .agreg2:hover span {
     color: #130348;
 }
-
-
 </style>
 
 <template>
@@ -681,6 +679,10 @@ const buscarProducto = async () => {
         } catch (error) {
             alert('No se encuentra este producto disponible en la sucursal seleccionada.')
             console.warn('Sin inventario registrado para esta sucursal:', error.message)
+            return
+        }
+        if (inventario?.activo === false) {
+            alert('Este producto está inactivo en la sucursal seleccionada.')
             return
         }
 

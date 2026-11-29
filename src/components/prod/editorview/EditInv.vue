@@ -41,8 +41,8 @@ inventarioEdicionStore.setSucursal(sucursalStore.sucursalSeleccionada?.id ?? nul
 
 const prodTableRef = ref(null)
 
-const onConsultar = () => {
-    prodTableRef.value?.consultar()
+const onConsultar = (filtros) => {
+    prodTableRef.value?.consultar(filtros)
 }
 
 const onGuardar = async () => {

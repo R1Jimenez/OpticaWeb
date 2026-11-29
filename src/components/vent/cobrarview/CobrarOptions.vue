@@ -2,7 +2,9 @@
 .CobOpsPrincipal {
     display: flex;
     flex-direction: column;
-    height: 25%;
+    justify-content: space-between;
+    min-height: 25%;
+    flex-shrink: 0;
     width: 98%;
     background: radial-gradient(
         ellipse at top,
@@ -13,12 +15,19 @@
     border-radius: 22px;
 }
 
+.CobOpsContenido {
+    display: flex;
+    flex-direction: column;
+    width: 100%;
+    padding: 1% 0;
+}
+
 .CobOpsRowOps {
     display: flex;
     flex-direction: row;
     align-items: end;
     justify-content: left;
-    height: 22%;
+    height: 46px;
     width: 100%;
     border-top-left-radius: 20px;
     border-top-right-radius: 20px;
@@ -29,6 +38,7 @@
     );
     padding-left: 1.5%;
     gap: .5%;
+    flex-shrink: 0;
 }
 
 .CobOpsOpButtonCob {
@@ -71,8 +81,9 @@
     align-items: center;
     justify-content: right;
     padding-right: 2%;
-    height:27%;
+    height: 56px;
     width: 100%;
+    flex-shrink: 0;
     border-bottom-left-radius: 20px;
     border-bottom-right-radius: 20px;
     border-top: 2px solid #130348;
@@ -82,7 +93,6 @@
         #BCBCBC 100%
     );
     gap: 1%;
-    margin-top: auto;
 }
 
 .CobOpsTotalRow text {
@@ -98,13 +108,30 @@
 }
 
 .CobOpsTotalRow button {
-    padding: 7px 10px;
-    border-radius: 10px;
-    border: 1.5px solid #130348;
-    color: #130348;
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    padding: 7px 18px;
+    border-radius: 12px;
+    border: 1.5px solid white;
+    color: white;
     font-size: 1rem;
-    background-color: greenyellow;
+    font-weight: 600;
+    background: radial-gradient(ellipse at center, #58B358 10%, #459B45 100%);
     cursor: pointer;
+}
+
+.CobOpsTotalRow button:hover:not(:disabled) {
+    filter: brightness(1.1);
+}
+
+.CobOpsTotalRow button .material-icons {
+    font-size: 20px;
+}
+
+.CobOpsTotalRow button:disabled {
+    opacity: 0.5;
+    cursor: default;
 }
 </style>
 
@@ -115,19 +142,40 @@
                 v-for="op in opciones"
                 :key="op"
                 class="CobOpsOpButtonCob"
-                :class="{ active: selectedOp === op }"
+                :class="{ active: modelValue === op }"
                 @click="OpSelected(op)"
             >
                 <text>{{ op }}</text>
             </div>
         </div>
 
+        <div class="CobOpsContenido" v-if="modelValue === 'En Espera'">
+            <EnEspera @clienteSeleccionado="emit('clienteSeleccionado', $event)" />
+        </div>
+
+        <div class="CobOpsContenido" v-if="modelValue === 'Pago Inicial'">
+            <PagoInicial ref="pagoInicialRef" :cliente="cliente" @update:total="totalGlobal = $event" />
+        </div>
+
+        <div class="CobOpsContenido" v-if="modelValue === 'Pagos Parciales'">
+            <PagosParciales ref="parcialesRef" :cliente="cliente" @update:total="totalGlobal = $event" />
+        </div>
+
+        <div class="CobOpsContenido" v-if="modelValue === 'Cuentas Por Cobrar'">
+            <CuentasPorCobrar ref="cuentasRef" :cliente="cliente" @update:total="totalGlobal = $event" />
+        </div>
+
+        <div class="CobOpsContenido" v-if="modelValue === 'Liquidaciones'">
+            <Liquidaciones :cliente="cliente" />
+        </div>
+
         <div class="CobOpsTotalRow">
             <text>
                 Total Global
             </text>
-            <span>$0.00</span>
-            <button>
+            <span data-cy="total-global">{{ formatearMoneda(totalGlobal) }}</span>
+            <button :disabled="!puedeAceptar" data-cy="cobrar-aceptar" @click="aceptar">
+                <span class="material-icons">check</span>
                 Aceptar
             </button>
         </div>
@@ -135,21 +183,65 @@
 </template>
 
 <script setup>
-import { ref } from 'vue'
+import { ref, computed, watch } from 'vue'
+import PagoInicial from './opcionescobrar/PagoInicial.vue'
+import EnEspera from './opcionescobrar/EnEspera.vue'
+import CuentasPorCobrar from './opcionescobrar/CuentasPorCobrar.vue'
+import PagosParciales from './opcionescobrar/PagosParciales.vue'
+import Liquidaciones from './opcionescobrar/Liquidaciones.vue'
+import { formatearMoneda } from '../../../utils/formato'
+import { useCobroStore } from '../../../stores/cobro'
+
+const props = defineProps({
+    modelValue: {
+        type: String,
+        default: null
+    },
+    cliente: {
+        type: Object,
+        default: null
+    }
+})
+
+const emit = defineEmits(['update:modelValue', 'clienteSeleccionado'])
 
 const opciones = [
     'En Espera',
     'Pago Inicial',
-    'Pagos Principales',
+    'Pagos Parciales',
     'Cuentas Por Cobrar',
     'Liquidaciones',
     'Cancelaciones',
     'Devoluciones',
 ]
 
-const selectedOp = ref(null)
-
 const OpSelected = (op) => {
-    selectedOp.value = op
+    emit('update:modelValue', op)
+}
+
+const cuentasRef = ref(null)
+const pagoInicialRef = ref(null)
+const parcialesRef = ref(null)
+const totalGlobal = ref(0)
+const cobro = useCobroStore()
+
+// pestaña -> componente que cobra al presionar Aceptar
+const cobradores = { 'Pago Inicial': pagoInicialRef, 'Pagos Parciales': parcialesRef, 'Cuentas Por Cobrar': cuentasRef }
+
+const puedeAceptar = computed(() => {
+    const cobrador = cobradores[props.modelValue]?.value
+    return !!cobrador && cobro.cubreTotal && !cobrador.procesando
+})
+
+watch(totalGlobal, (total) => { cobro.totalGlobal = total }, { immediate: true })
+
+watch(() => props.modelValue, () => {
+    totalGlobal.value = 0
+    cobro.credito = 0
+    cobro.limpiar()
+})
+
+const aceptar = async () => {
+    await cobradores[props.modelValue]?.value?.aplicar()
 }
 </script>

@@ -45,17 +45,19 @@
         <div class="PromConsCont">
             <NavBar />
             <div class="PromConsUsages">
-                <ConsPromsEdits />
-                <ConsPromTab />
+                <ConsPromsEdits v-model="filtros" />
+                <ConsPromTab :filtros="filtros" />
             </div>
         </div>
     </div>
 </template>
 
 <script setup>
+import { ref } from 'vue'
 import Header from '../../components/Header.vue';
 import NavBar from '../../components/NavBar.vue';
 import ConsPromTab from '../../components/comer/promconsview/ConsPromTab.vue';
 import ConsPromsEdits from '../../components/comer/promconsview/ConsPromsEdits.vue';
 
+const filtros = ref({ nombre: '', tipo: 'todas', descuento: '', descuentoVendedor: '', estatus: 'vigentes' })
 </script>

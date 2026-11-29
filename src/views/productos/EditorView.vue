@@ -127,7 +127,7 @@ const cargarTodos = async () => {
 
 const buscarProductos = async (filtros) => {
     try {
-        if (!filtros.codigo && !filtros.nombre && filtros.estatus === null) {
+        if (!filtros.codigo && !filtros.nombre && filtros.estatus === null && !filtros.valores?.length) {
             await cargarTodos()
             return
         }
